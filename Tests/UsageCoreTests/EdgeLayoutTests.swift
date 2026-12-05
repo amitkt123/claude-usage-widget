@@ -50,3 +50,30 @@ private func dropped(midX: CGFloat, midY: CGFloat) -> CGRect {
     let decoded = try JSONDecoder().decode(DockPosition.self, from: JSONEncoder().encode(p))
     #expect(decoded == p)
 }
+
+// Two displays side by side, top-aligned: A is the laptop, B an external display to its right.
+private let displayA = CGRect(x: 0, y: 0, width: 1470, height: 956)
+private let displayB = CGRect(x: 1470, y: -124, width: 1920, height: 1080)
+
+@Test func pointerOnTopRowBelongsToThatDisplay() {
+    // NSEvent.mouseLocation reports y == maxY on a display's top pixel row.
+    #expect(EdgeLayout.displayIndex(forPointer: CGPoint(x: 2000, y: displayB.maxY), among: [displayA, displayB]) == 1)
+    #expect(EdgeLayout.displayIndex(forPointer: CGPoint(x: 100, y: displayA.maxY), among: [displayA, displayB]) == 0)
+}
+
+@Test func pointerOnSharedVerticalBoundaryBelongsToRightDisplay() {
+    #expect(EdgeLayout.displayIndex(forPointer: CGPoint(x: 1470, y: 500), among: [displayA, displayB]) == 1)
+}
+
+@Test func pointerOffEveryDisplayPicksNearest() {
+    #expect(EdgeLayout.displayIndex(forPointer: CGPoint(x: 3000, y: 2000), among: [displayA, displayB]) == 1)
+    #expect(EdgeLayout.displayIndex(forPointer: CGPoint(x: -40, y: 300), among: [displayA, displayB]) == 0)
+    #expect(EdgeLayout.displayIndex(forPointer: .zero, among: []) == nil)
+}
+
+@Test func mouseContainmentIncludesTopRowExcludesBottomRow() {
+    let card = CGRect(x: 1210, y: 400, width: 260, height: 176)
+    #expect(EdgeLayout.contains(mouse: CGPoint(x: 1300, y: 576), in: card))
+    #expect(!EdgeLayout.contains(mouse: CGPoint(x: 1300, y: 400), in: card))
+    #expect(!EdgeLayout.contains(mouse: CGPoint(x: 1470, y: 500), in: card))
+}

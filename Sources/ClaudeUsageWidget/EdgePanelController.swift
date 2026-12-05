@@ -107,7 +107,7 @@ final class EdgePanelController {
         collapseGuard = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.state.expanded, !self.isDragging else { return }
-                if !self.panel.frame.contains(NSEvent.mouseLocation) { self.collapse() }
+                if !EdgeLayout.contains(mouse: NSEvent.mouseLocation, in: self.panel.frame) { self.collapse() }
             }
         }
     }
@@ -135,10 +135,11 @@ final class EdgePanelController {
     private func endDrag() {
         isDragging = false
         let frame = panel.frame
-        let centre = NSPoint(x: frame.midX, y: frame.midY)
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(centre) })
-            ?? Self.screen(id: position.displayID)
+        // The display under the pointer (the pill's centre can sit past a screen edge).
+        let screens = NSScreen.screens
+        guard let index = EdgeLayout.displayIndex(forPointer: NSEvent.mouseLocation, among: screens.map(\.frame))
         else { return }
+        let screen = screens[index]
         let snap = EdgeLayout.snap(frame: frame, in: screen.visibleFrame)
         position = DockPosition(edge: snap.edge, centerYFraction: snap.centerYFraction, displayID: screen.displayID)
         state.edge = snap.edge
@@ -202,10 +203,7 @@ final class InteractionView: NSView {
     var onDragBegan: (() -> Void)?
     var onDragEnded: (() -> Void)?
 
-    private static let dragThreshold: CGFloat = 3
-    private var mouseDownLocation: NSPoint?
-    /// Pointer position relative to the window origin; set once a drag has started.
-    private var grabOffset: NSPoint?
+    private var tracker = DragTracker()
 
     init(content: NSView) {
         super.init(frame: .zero)
@@ -230,30 +228,40 @@ final class InteractionView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    override func mouseEntered(with event: NSEvent) { onHoverChange?(true) }
-    override func mouseExited(with event: NSEvent) { onHoverChange?(false) }
+    override func mouseEntered(with event: NSEvent) {
+        endStaleDrag()
+        onHoverChange?(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        endStaleDrag()
+        onHoverChange?(false)
+    }
 
     override func mouseDown(with event: NSEvent) {
-        mouseDownLocation = NSEvent.mouseLocation
-        grabOffset = nil
+        if tracker.mouseDown(at: NSEvent.mouseLocation) { onDragEnded?() }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start = mouseDownLocation, let window else { return }
+        guard let window else { return }
         let mouse = NSEvent.mouseLocation
-        if grabOffset == nil {
-            guard hypot(mouse.x - start.x, mouse.y - start.y) > Self.dragThreshold else { return }
-            onDragBegan?()
-            grabOffset = NSPoint(x: mouse.x - window.frame.minX, y: mouse.y - window.frame.minY)
+        if tracker.shouldBegin(at: mouse) {
+            onDragBegan?() // may resize the window, so read its origin afterwards
+            tracker.begin(pointer: mouse, windowOrigin: window.frame.origin)
         }
-        guard let grabOffset else { return }
-        window.setFrameOrigin(NSPoint(x: mouse.x - grabOffset.x, y: mouse.y - grabOffset.y))
+        guard let origin = tracker.windowOrigin(forPointer: mouse) else { return }
+        window.setFrameOrigin(origin)
     }
 
     override func mouseUp(with event: NSEvent) {
-        let wasDragging = grabOffset != nil
-        mouseDownLocation = nil
-        grabOffset = nil
-        if wasDragging { onDragEnded?() }
+        if tracker.mouseUp() { onDragEnded?() }
+    }
+
+    /// Ends a drag whose mouse-up never arrived (e.g. Mission Control or a hot corner
+    /// fired mid-drag), so the widget snaps, saves its place and reacts to hover again.
+    private func endStaleDrag() {
+        guard tracker.isStale(leftButtonDown: NSEvent.pressedMouseButtons & 1 != 0) else { return }
+        _ = tracker.mouseUp()
+        onDragEnded?()
     }
 }

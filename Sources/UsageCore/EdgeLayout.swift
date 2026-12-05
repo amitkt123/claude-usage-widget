@@ -37,4 +37,23 @@ public enum EdgeLayout {
         let y = min(max(centred, visible.minY), visible.maxY - size.height)
         return CGRect(x: x, y: y.rounded(), width: size.width, height: size.height)
     }
+
+    /// Mouse-style containment (as AppKit's NSMouseInRect for unflipped views): includes
+    /// the top row (`y == maxY`, where NSEvent.mouseLocation reports the top pixel row)
+    /// and the left column, excludes the bottom row and right column.
+    public static func contains(mouse p: CGPoint, in rect: CGRect) -> Bool {
+        p.x >= rect.minX && p.x < rect.maxX && p.y > rect.minY && p.y <= rect.maxY
+    }
+
+    /// Index of the display the pointer is on; if it is on none, the nearest one.
+    public static func displayIndex(forPointer p: CGPoint, among frames: [CGRect]) -> Int? {
+        if let hit = frames.firstIndex(where: { contains(mouse: p, in: $0) }) { return hit }
+        return frames.indices.min { distance(from: p, to: frames[$0]) < distance(from: p, to: frames[$1]) }
+    }
+
+    private static func distance(from p: CGPoint, to rect: CGRect) -> CGFloat {
+        let dx = max(rect.minX - p.x, 0, p.x - rect.maxX)
+        let dy = max(rect.minY - p.y, 0, p.y - rect.maxY)
+        return hypot(dx, dy)
+    }
 }
