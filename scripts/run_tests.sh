@@ -1,20 +1,16 @@
 #!/bin/bash
-# Runs the whole test suite. Retries `swift test` once, and only when the
-# Command Line Tools hit their intermittent "TestingMacros plugin not found" flake.
+# Runs the whole test suite: Swift unit tests, then the status-line script tests.
 set -u
 cd "$(dirname "$0")/.."
-log=$(mktemp)
-swift test >"$log" 2>&1
-status=$?
-if [ $status -ne 0 ] && grep -q "plugin for module 'TestingMacros' not found" "$log"; then
-    echo "(retrying swift test after TestingMacros plugin flake)"
-    swift test >"$log" 2>&1
-    status=$?
-fi
-grep -vE 'ld: warning' "$log"
-rm -f "$log"
-[ $status -ne 0 ] && exit $status
-if [ -f scripts/test_statusline.sh ]; then
-    bash scripts/test_statusline.sh || exit $?
-fi
-exit 0
+
+# With only the Command Line Tools installed, SwiftPM sometimes omits the
+# swift-testing macro plugin from the compile ("plugin for module
+# 'TestingMacros' not found"). Pointing the compiler at it makes builds reliable.
+args=()
+plugins="$(xcode-select -p)/usr/lib/swift/host/plugins/testing"
+[ -d "$plugins" ] && args=(-Xswiftc -plugin-path -Xswiftc "$plugins")
+
+swift test "${args[@]}" 2>&1 | grep -vE 'ld: warning'
+status=${PIPESTATUS[0]}
+[ "$status" -ne 0 ] && exit "$status"
+bash scripts/test_statusline.sh
