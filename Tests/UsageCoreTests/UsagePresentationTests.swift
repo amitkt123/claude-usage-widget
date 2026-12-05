@@ -51,10 +51,19 @@ private func win(_ p: Double, in secs: TimeInterval) -> LimitWindow {
     #expect(UsagePresentation.isStale(now.addingTimeInterval(-3600), now: now))
 }
 
-@Test func idleTextShowsDashForMissingOrExpired() {
-    #expect(UsagePresentation.idlePercentText(nil, now: now) == "—")
-    #expect(UsagePresentation.idlePercentText(win(40, in: 0), now: now) == "—")
-    #expect(UsagePresentation.idlePercentText(win(42.6, in: 60), now: now) == "43%")
+@Test func idleNumberHasNoPercentSign() {
+    #expect(UsagePresentation.idleNumberText(nil, now: now) == "—")
+    #expect(UsagePresentation.idleNumberText(win(40, in: 0), now: now) == "—")
+    #expect(UsagePresentation.idleNumberText(win(42.6, in: 60), now: now) == "43")
+    #expect(UsagePresentation.idleNumberText(win(101.4, in: 60), now: now) == "101")
+}
+
+@Test func compactCountdown() {
+    #expect(UsagePresentation.compactCountdown(nil, now: now) == "")
+    #expect(UsagePresentation.compactCountdown(win(1, in: 0), now: now) == "reset")
+    #expect(UsagePresentation.compactCountdown(win(1, in: 2 * 3600 + 13 * 60 + 30), now: now) == "2h 13m")
+    #expect(UsagePresentation.compactCountdown(win(1, in: 13 * 60), now: now) == "13m")
+    #expect(UsagePresentation.compactCountdown(win(1, in: 20), now: now) == "<1m")
 }
 
 @Test func idleSeverityGreysStaleData() {

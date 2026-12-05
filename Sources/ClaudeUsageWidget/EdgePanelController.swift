@@ -8,7 +8,7 @@ import UsageCore
 /// position is remembered.
 @MainActor
 final class EdgePanelController {
-    static let collapsedSize = NSSize(width: 76, height: 104)
+    static let collapsedSize = NSSize(width: 56, height: 116)
     static let expandedSize = NSSize(width: 260, height: 176)
     private static let collapseDelay: TimeInterval = 0.35
     private static let animationDuration: TimeInterval = 0.18

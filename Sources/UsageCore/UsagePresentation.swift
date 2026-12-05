@@ -29,10 +29,22 @@ public enum UsagePresentation {
         return .normal
     }
 
-    /// Idle pill number: "—" when the window is missing or has already reset.
-    public static func idlePercentText(_ w: LimitWindow?, now: Date) -> String {
+    /// Idle pill number, without a % sign: "—" when the window is missing or has already reset.
+    public static func idleNumberText(_ w: LimitWindow?, now: Date) -> String {
         guard let w, !w.isExpired(now: now) else { return "—" }
-        return percentText(w.usedPercent)
+        return "\(Int(w.usedPercent.rounded()))"
+    }
+
+    /// Time until reset, e.g. "2h 13m", "13m", "<1m"; "reset" once passed, "" when there is no window.
+    public static func compactCountdown(_ w: LimitWindow?, now: Date) -> String {
+        guard let w else { return "" }
+        if w.isExpired(now: now) { return "reset" }
+        let seconds = w.resetsAt.timeIntervalSince(now)
+        if seconds < 60 { return "<1m" }
+        let totalMinutes = Int(seconds / 60)
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        return hours > 0 ? "\(hours)h \(minutes)m" : "\(minutes)m"
     }
 
     /// Idle pill colour: grey when missing, reset, or the data is over an hour old.
@@ -43,12 +55,7 @@ public enum UsagePresentation {
 
     public static func sessionResetText(_ w: LimitWindow, now: Date) -> String {
         if w.isExpired(now: now) { return resetPendingText }
-        let seconds = w.resetsAt.timeIntervalSince(now)
-        if seconds < 60 { return "resets in <1m" }
-        let totalMinutes = Int(seconds / 60)
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
-        return hours > 0 ? "resets in \(hours)h \(minutes)m" : "resets in \(minutes)m"
+        return "resets in " + compactCountdown(w, now: now)
     }
 
     public static func weeklyResetText(_ w: LimitWindow, now: Date, timeZone: TimeZone = .current) -> String {

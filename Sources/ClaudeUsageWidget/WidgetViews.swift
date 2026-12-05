@@ -50,11 +50,13 @@ struct WidgetRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.edge.alignment)
+        .environment(\.colorScheme, .dark) // light text on the black background
         .animation(.easeOut(duration: 0.15), value: state.expanded)
     }
 }
 
-/// Idle view: session and weekly percentages stacked, each labelled underneath.
+/// Idle view: session and weekly usage stacked, each labelled underneath;
+/// the session also shows how long until it resets.
 struct IdlePill: View {
     let snapshot: LimitsSnapshot?
     let now: Date
@@ -63,27 +65,38 @@ struct IdlePill: View {
     var body: some View {
         let shape = edge.shape(radius: 12)
         VStack(spacing: 8) {
-            figure(snapshot?.session, label: "session")
-            figure(snapshot?.weekly, label: "weekly")
+            figure(snapshot?.session, label: "session",
+                   countdown: UsagePresentation.compactCountdown(snapshot?.session, now: now))
+            figure(snapshot?.weekly, label: "weekly", countdown: "")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial, in: shape)
-        .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 1))
+        .background(Color.black, in: shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.18), lineWidth: 1))
     }
 
-    private func figure(_ window: LimitWindow?, label: String) -> some View {
+    private func figure(_ window: LimitWindow?, label: String, countdown: String) -> some View {
         let severity = UsagePresentation.idleSeverity(window, updatedAt: snapshot?.updatedAt ?? .distantPast, now: now)
         return VStack(spacing: 0) {
-            Text(UsagePresentation.idlePercentText(window, now: now))
+            Text(UsagePresentation.idleNumberText(window, now: now))
                 .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(severity.color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
             Text(label)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
+            if !countdown.isEmpty {
+                HStack(spacing: 2) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 7, weight: .bold))
+                    Text(countdown)
+                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                }
+                .foregroundStyle(.tertiary)
+                .padding(.top, 1)
+            }
         }
-        .padding(.horizontal, 6)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, 4)
     }
 }
 
@@ -120,7 +133,7 @@ struct ExpandedCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.regularMaterial, in: edge.shape(radius: 12))
+        .background(Color.black, in: edge.shape(radius: 12))
     }
 }
 
