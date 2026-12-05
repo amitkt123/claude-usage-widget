@@ -16,7 +16,7 @@ public struct LimitWindow: Equatable, Sendable {
     }
 }
 
-/// The contents of `limits.json`, written by the status-line feed script.
+/// One account's latest limits.
 public struct LimitsSnapshot: Equatable, Sendable {
     public let session: LimitWindow?
     public let weekly: LimitWindow?
@@ -29,19 +29,45 @@ public struct LimitsSnapshot: Equatable, Sendable {
     }
 }
 
+/// The contents of `limits.json`, written by the status-line feed script:
+/// each account's limits, keyed by its claude.ai account id.
+public struct LimitsFile: Equatable, Sendable {
+    public let accounts: [String: LimitsSnapshot]
+
+    public init(accounts: [String: LimitsSnapshot]) {
+        self.accounts = accounts
+    }
+
+    /// The limits for the given account; nil when it has none yet or nobody is logged in.
+    public func snapshot(for accountID: String?) -> LimitsSnapshot? {
+        guard let accountID else { return nil }
+        return accounts[accountID]
+    }
+}
+
 public enum SnapshotDecoder {
-    public static func decode(_ data: Data) throws -> LimitsSnapshot {
+    /// A file in the old single-account format decodes with no accounts, since
+    /// its numbers can't be tied to an account. Throws when the data isn't JSON.
+    public static func decode(_ data: Data) throws -> LimitsFile {
         let file = try JSONDecoder().decode(FileDTO.self, from: data)
-        return LimitsSnapshot(
-            session: file.rate_limits?.five_hour?.window,
-            weekly: file.rate_limits?.seven_day?.window,
-            updatedAt: Date(timeIntervalSince1970: file.updated_at)
-        )
+        let accounts = (file.accounts ?? [:]).compactMapValues { entry -> LimitsSnapshot? in
+            guard let updated_at = entry.updated_at else { return nil }
+            return LimitsSnapshot(
+                session: entry.rate_limits?.five_hour?.window,
+                weekly: entry.rate_limits?.seven_day?.window,
+                updatedAt: Date(timeIntervalSince1970: updated_at)
+            )
+        }
+        return LimitsFile(accounts: accounts)
     }
 }
 
 private struct FileDTO: Decodable {
-    let updated_at: Double
+    let accounts: [String: AccountDTO]?
+}
+
+private struct AccountDTO: Decodable {
+    let updated_at: Double?
     let rate_limits: RateLimitsDTO?
 }
 

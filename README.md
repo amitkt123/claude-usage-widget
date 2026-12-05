@@ -20,10 +20,22 @@ Needs the Xcode Command Line Tools (Swift 6) and `jq` (ships with macOS).
 
 ```
 Claude Code ──status JSON──▶ ~/.claude/usage-widget/statusline.sh
-                                   │ merges rate_limits (5h + 7d)
+                                   │ after each reply: rate_limits (5h + 7d),
+                                   │ filed under the logged-in account
                                    ▼
                      ~/.claude/usage-widget/limits.json ◀── watched by ClaudeUsageWidget.app
+                                                          ◀── ~/.claude.json says which account to show
 ```
+
+- **Several accounts.** The widget always shows the account Claude Code is
+  logged in with (`oauthAccount` in `~/.claude.json`); its email is on the
+  card. Each account's numbers are kept apart, so after `/login` to another
+  account the widget switches within 5 seconds and shows that account's last
+  numbers, or none until its first reply. The status JSON doesn't say which
+  account it is for, so the feed stores numbers only right after a reply (the
+  session's API time grew) and files them under the account logged in at that
+  moment. An idle session that still shows the old account's numbers can't
+  overwrite the new account's.
 
 - `install.sh` sets the script as Claude Code's `statusLine` in
   `~/.claude/settings.json` (backup: `settings.json.bak-usage-widget`). If you
@@ -41,12 +53,18 @@ Claude Code ──status JSON──▶ ~/.claude/usage-widget/statusline.sh
   once they are over an hour old.
 - After a window's reset time passes without new data, that row shows
   "reset — waiting for new data".
+- A session started under `CLAUDE_CONFIG_DIR` files its numbers under that
+  directory's account; the widget shows the account in `~/.claude.json`.
+- If a session that was open before a `/login` keeps using the old account,
+  its next reply is filed under the new one. Restart sessions after switching
+  accounts if the numbers look wrong.
 
 ## Development
 
 ```bash
 scripts/run_tests.sh   # Swift unit tests + status-line script tests
-CLAUDE_USAGE_WIDGET_DIR=/tmp/fixture swift run ClaudeUsageWidget   # run against a test folder
+CLAUDE_USAGE_WIDGET_DIR=/tmp/fixture CLAUDE_USAGE_WIDGET_ACCOUNT_FILE=/tmp/fixture/claude.json \
+    swift run ClaudeUsageWidget   # run against a test folder and account
 ```
 
 `Sources/UsageCore` holds the tested logic (parsing, thresholds, text);

@@ -11,7 +11,15 @@ let dataDirectory: URL = {
         .appendingPathComponent(".claude/usage-widget", isDirectory: true)
 }()
 
-let store = UsageStore(directory: dataDirectory)
+/// Claude Code's own config, which names the logged-in account.
+let accountFile: URL = {
+    if let override = ProcessInfo.processInfo.environment["CLAUDE_USAGE_WIDGET_ACCOUNT_FILE"], !override.isEmpty {
+        return URL(fileURLWithPath: override)
+    }
+    return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude.json")
+}()
+
+let store = UsageStore(directory: dataDirectory, accountFile: accountFile)
 let controller = EdgePanelController(store: store)
 controller.show()
 app.run()
