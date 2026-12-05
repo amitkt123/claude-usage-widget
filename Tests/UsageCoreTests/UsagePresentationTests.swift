@@ -66,3 +66,20 @@ private func win(_ p: Double, in secs: TimeInterval) -> LimitWindow {
     #expect(!UsagePresentation.isStale(now.addingTimeInterval(-3599), now: now))
     #expect(UsagePresentation.isStale(now.addingTimeInterval(-3600), now: now))
 }
+
+@Test func idleTextShowsDashForMissingOrExpired() {
+    #expect(UsagePresentation.idlePercentText(nil, now: now) == "—")
+    #expect(UsagePresentation.idlePercentText(win(40, in: 0), now: now) == "—")
+    #expect(UsagePresentation.idlePercentText(win(42.6, in: 60), now: now) == "43%")
+}
+
+@Test func idleSeverityGreysStaleData() {
+    #expect(UsagePresentation.idleSeverity(win(90, in: 60), updatedAt: now.addingTimeInterval(-3600), now: now) == .unknown)
+    #expect(UsagePresentation.idleSeverity(win(90, in: 60), updatedAt: now.addingTimeInterval(-60), now: now) == .critical)
+}
+
+@Test func idleSeverityUnknownForMissingOrExpired() {
+    #expect(UsagePresentation.idleSeverity(nil, updatedAt: now, now: now) == .unknown)
+    #expect(UsagePresentation.idleSeverity(win(90, in: -1), updatedAt: now, now: now) == .unknown)
+    #expect(UsagePresentation.idleSeverity(win(65, in: 60), updatedAt: now, now: now) == .warning)
+}

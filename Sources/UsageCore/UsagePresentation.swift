@@ -38,6 +38,18 @@ public enum UsagePresentation {
             .max() ?? .unknown
     }
 
+    /// Idle pill number: "—" when the window is missing or has already reset.
+    public static func idlePercentText(_ w: LimitWindow?, now: Date) -> String {
+        guard let w, !w.isExpired(now: now) else { return "—" }
+        return percentText(w.usedPercent)
+    }
+
+    /// Idle pill colour: grey when missing, reset, or the data is over an hour old.
+    public static func idleSeverity(_ w: LimitWindow?, updatedAt: Date, now: Date) -> Severity {
+        guard let w, !w.isExpired(now: now), !isStale(updatedAt, now: now) else { return .unknown }
+        return severity(forPercent: w.usedPercent)
+    }
+
     public static func sessionResetText(_ w: LimitWindow, now: Date) -> String {
         if w.isExpired(now: now) { return resetPendingText }
         let seconds = w.resetsAt.timeIntervalSince(now)
