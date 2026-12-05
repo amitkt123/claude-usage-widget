@@ -25,22 +25,6 @@ private func win(_ p: Double, in secs: TimeInterval) -> LimitWindow {
     #expect(UsagePresentation.severity(forPercent: 101.4) == .critical)
 }
 
-@Test func tabSeverityIgnoresExpiredWindows() {
-    let s = LimitsSnapshot(session: win(95, in: -10), weekly: win(30, in: 3600), updatedAt: now)
-    #expect(UsagePresentation.tabSeverity(s, now: now) == .normal)
-}
-
-@Test func tabSeverityTakesMax() {
-    let s = LimitsSnapshot(session: win(70, in: 3600), weekly: win(90, in: 3600), updatedAt: now)
-    #expect(UsagePresentation.tabSeverity(s, now: now) == .critical)
-}
-
-@Test func tabSeverityUnknownWithoutData() {
-    #expect(UsagePresentation.tabSeverity(nil, now: now) == .unknown)
-    let expired = LimitsSnapshot(session: win(50, in: -1), weekly: win(50, in: 0), updatedAt: now)
-    #expect(UsagePresentation.tabSeverity(expired, now: now) == .unknown)
-}
-
 @Test func sessionResetText() {
     #expect(UsagePresentation.sessionResetText(win(1, in: 2 * 3600 + 13 * 60 + 30), now: now) == "resets in 2h 13m")
     #expect(UsagePresentation.sessionResetText(win(1, in: 13 * 60), now: now) == "resets in 13m")

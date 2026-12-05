@@ -4,6 +4,7 @@ import UsageCore
 @MainActor
 final class WidgetState: ObservableObject {
     @Published var expanded = false
+    @Published var edge: DockEdge = .right
 }
 
 extension Severity {
@@ -17,40 +18,79 @@ extension Severity {
     }
 }
 
+extension DockEdge {
+    var alignment: Alignment { self == .right ? .trailing : .leading }
+
+    /// Square against the screen edge, rounded on the side facing the screen.
+    func shape(radius: CGFloat) -> UnevenRoundedRectangle {
+        switch self {
+        case .right: UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: radius)
+        case .left: UnevenRoundedRectangle(bottomTrailingRadius: radius, topTrailingRadius: radius)
+        }
+    }
+}
+
 struct WidgetRootView: View {
     @ObservedObject var store: UsageStore
     @ObservedObject var state: WidgetState
 
     var body: some View {
-        ZStack(alignment: .trailing) {
+        ZStack(alignment: state.edge.alignment) {
             if state.expanded {
-                ExpandedCard(snapshot: store.snapshot, now: store.now)
+                ExpandedCard(snapshot: store.snapshot, now: store.now, edge: state.edge)
                     .frame(width: EdgePanelController.expandedSize.width,
                            height: EdgePanelController.expandedSize.height)
                     .transition(.opacity)
             } else {
-                CollapsedTab(severity: UsagePresentation.tabSeverity(store.snapshot, now: store.now))
+                // Fixed size so the pill never stretches over the card while the window resizes.
+                IdlePill(snapshot: store.snapshot, now: store.now, edge: state.edge)
+                    .frame(width: EdgePanelController.collapsedSize.width,
+                           height: EdgePanelController.collapsedSize.height)
+                    .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.edge.alignment)
         .animation(.easeOut(duration: 0.15), value: state.expanded)
     }
 }
 
-struct CollapsedTab: View {
-    let severity: Severity
+/// Idle view: session and weekly percentages stacked, each labelled underneath.
+struct IdlePill: View {
+    let snapshot: LimitsSnapshot?
+    let now: Date
+    let edge: DockEdge
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6)
-        shape
-            .fill(severity.color.gradient)
-            .overlay(shape.strokeBorder(.white.opacity(0.35), lineWidth: 1))
+        let shape = edge.shape(radius: 12)
+        VStack(spacing: 8) {
+            figure(snapshot?.session, label: "session")
+            figure(snapshot?.weekly, label: "weekly")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.regularMaterial, in: shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 1))
+    }
+
+    private func figure(_ window: LimitWindow?, label: String) -> some View {
+        let severity = UsagePresentation.idleSeverity(window, updatedAt: snapshot?.updatedAt ?? .distantPast, now: now)
+        return VStack(spacing: 0) {
+            Text(UsagePresentation.idlePercentText(window, now: now))
+                .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(severity.color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 6)
     }
 }
 
 struct ExpandedCard: View {
     let snapshot: LimitsSnapshot?
     let now: Date
+    let edge: DockEdge
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -80,7 +120,7 @@ struct ExpandedCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.regularMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12))
+        .background(.regularMaterial, in: edge.shape(radius: 12))
     }
 }
 

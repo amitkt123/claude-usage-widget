@@ -29,15 +29,6 @@ public enum UsagePresentation {
         return .normal
     }
 
-    public static func tabSeverity(_ s: LimitsSnapshot?, now: Date) -> Severity {
-        guard let s else { return .unknown }
-        return [s.session, s.weekly]
-            .compactMap { $0 }
-            .filter { !$0.isExpired(now: now) }
-            .map { severity(forPercent: $0.usedPercent) }
-            .max() ?? .unknown
-    }
-
     /// Idle pill number: "—" when the window is missing or has already reset.
     public static func idlePercentText(_ w: LimitWindow?, now: Date) -> String {
         guard let w, !w.isExpired(now: now) else { return "—" }
