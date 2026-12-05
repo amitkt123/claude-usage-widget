@@ -51,11 +51,11 @@ private func win(_ p: Double, in secs: TimeInterval) -> LimitWindow {
     #expect(UsagePresentation.isStale(now.addingTimeInterval(-3600), now: now))
 }
 
-@Test func idleNumberHasNoPercentSign() {
+@Test func idleNumberShowsPercentSign() {
     #expect(UsagePresentation.idleNumberText(nil, now: now) == "—")
     #expect(UsagePresentation.idleNumberText(win(40, in: 0), now: now) == "—")
-    #expect(UsagePresentation.idleNumberText(win(42.6, in: 60), now: now) == "43")
-    #expect(UsagePresentation.idleNumberText(win(101.4, in: 60), now: now) == "101")
+    #expect(UsagePresentation.idleNumberText(win(42.6, in: 60), now: now) == "43%")
+    #expect(UsagePresentation.idleNumberText(win(101.4, in: 60), now: now) == "101%")
 }
 
 @Test func compactCountdown() {

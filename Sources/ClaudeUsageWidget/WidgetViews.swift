@@ -77,8 +77,7 @@ struct IdlePill: View {
     private func figure(_ window: LimitWindow?, label: String, countdown: String) -> some View {
         let severity = UsagePresentation.idleSeverity(window, updatedAt: snapshot?.updatedAt ?? .distantPast, now: now)
         return VStack(spacing: 0) {
-            Text(UsagePresentation.idleNumberText(window, now: now))
-                .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
+            figureText(UsagePresentation.idleNumberText(window, now: now))
                 .foregroundStyle(severity.color)
             Text(label)
                 .font(.system(size: 10, weight: .medium))
@@ -90,13 +89,23 @@ struct IdlePill: View {
                     Text(countdown)
                         .font(.system(size: 9, weight: .medium).monospacedDigit())
                 }
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary) // same as the "session"/"weekly" labels
                 .padding(.top, 1)
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .padding(.horizontal, 4)
+    }
+
+    /// The big figure, with a smaller "%" so the digits stay large in the narrow pill.
+    private func figureText(_ text: String) -> Text {
+        var figure = AttributedString(text)
+        figure.font = .system(size: 24, weight: .semibold, design: .rounded).monospacedDigit()
+        if let sign = figure.range(of: "%") {
+            figure[sign].font = .system(size: 15, weight: .semibold, design: .rounded)
+        }
+        return Text(figure)
     }
 }
 
