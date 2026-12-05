@@ -37,7 +37,7 @@ struct WidgetRootView: View {
     var body: some View {
         ZStack(alignment: state.edge.alignment) {
             if state.expanded {
-                ExpandedCard(snapshot: store.snapshot, now: store.now, edge: state.edge)
+                ExpandedCard(account: store.account, snapshot: store.snapshot, now: store.now, edge: state.edge)
                     .frame(width: EdgePanelController.expandedSize.width,
                            height: EdgePanelController.expandedSize.height)
                     .transition(.opacity)
@@ -110,16 +110,29 @@ struct IdlePill: View {
 }
 
 struct ExpandedCard: View {
+    let account: ClaudeAccount?
     let snapshot: LimitsSnapshot?
     let now: Date
     let edge: DockEdge
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Claude usage")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
+            HStack(spacing: 6) {
+                Text("Claude usage")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                    .fixedSize()
+                Spacer(minLength: 0)
+                // Which account these numbers are for.
+                if let email = account?.email {
+                    Text(email)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
             if let snapshot {
                 LimitRow(title: "Session (5h)", window: snapshot.session, now: now) {
                     UsagePresentation.sessionResetText($0, now: now)
@@ -134,9 +147,12 @@ struct ExpandedCard: View {
                         ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.tertiary))
             } else {
                 Spacer(minLength: 0)
-                Text("Run Claude Code once to load limits")
+                Text(account == nil
+                    ? "Log in to Claude Code to see limits"
+                    : "Send a message in Claude Code to load this account's limits")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
         }
